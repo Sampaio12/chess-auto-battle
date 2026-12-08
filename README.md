@@ -45,7 +45,7 @@ No accounts, no servers, no sound, no external assets.
 
 ```bash
 python main.py                 # one game, depth 2, 0.6s between moves
-python main.py --depth 3       # stronger play (slower)
+python main.py --depth 3       # stronger play (slower; depth 1-4)
 python main.py --delay 0       # as fast as possible
 python main.py --games 3       # three games in a row
 python main.py --seed 42       # a reproducible game
@@ -80,8 +80,8 @@ move history is listed in algebraic notation.
 
 `ai.py` implements minimax with alpha-beta pruning, move ordering
 (captures first) and a static evaluation of material plus
-piece-square tables. Depth 2 plays a full game in a few seconds;
-depth 3 takes well under a minute. Equal best moves are picked at
+piece-square tables. Depth 2 plays a full game in a few seconds; depth 3 is slower.
+Search depth is limited to 1-4 to prevent accidental runaway searches. Equal best moves are picked at
 random, and moves that would repeat a position for the third time
 (a draw) are penalised, so games stay varied and decisive.
 
@@ -112,7 +112,7 @@ verify that no illegal move is ever made.
 
 ## Tests
 
-Python (68 tests) and Node (31 checks):
+Python (76 tests) and Node (35 checks):
 
 ```bash
 python -m unittest discover -s tests -v

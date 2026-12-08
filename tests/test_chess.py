@@ -694,5 +694,44 @@ class TestSAN(unittest.TestCase):
         self.assertTrue(san.endswith('+'))
 
 
+class TestInputValidationAndRepetitionIdentity(unittest.TestCase):
+    def test_parse_square_rejects_malformed_coordinates(self):
+        for value in ('', 'a0', 'i4', 'e9', 'e44', None, 4):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    parse_square(value)
+
+    def test_make_uci_rejects_malformed_coordinates_and_suffixes(self):
+        for value in ('', 'a0e4', 'z2e4', 'e2e4x', 'e2e4qq', 'e2'):
+            with self.subTest(value=value):
+                with self.assertRaises(IllegalMove):
+                    Game().make_uci(value)
+
+    def test_en_passant_target_omitted_without_legal_capture(self):
+        g = Game()
+        g.en_passant = parse_square('d6')
+        self.assertTrue(g._position_key().endswith(' -'))
+
+    def test_en_passant_target_included_when_capture_is_legal(self):
+        g = Game()
+        g.board[3][4] = 'P'  # white pawn e5
+        g.board[3][3] = 'p'  # black pawn d5
+        g.en_passant = parse_square('d6')
+        self.assertTrue(g._position_key().endswith(' d6'))
+
+    def test_pinned_en_passant_capture_does_not_change_repetition_key(self):
+        g = game_from_board([
+            '....r..k',
+            '........',
+            '........',
+            '...pP...',
+            '........',
+            '........',
+            '........',
+            '....K...',
+        ], turn='w', en_passant='d6')
+        self.assertTrue(g._position_key().endswith(' -'))
+
+
 if __name__ == '__main__':
     unittest.main()

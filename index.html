@@ -234,7 +234,11 @@ var MATE_SCORE = 100000;
 function opponent(color) { return color === 'w' ? 'b' : 'w'; }
 function pieceColor(p) { return p ? (p === p.toUpperCase() ? 'w' : 'b') : null; }
 function squareName(r, c) { return 'abcdefgh'[c] + (8 - r); }
-function parseSquare(name) { return [8 - parseInt(name[1], 10), 'abcdefgh'.indexOf(name[0])]; }
+function parseSquare(name) {
+  if (typeof name !== 'string' || !/^[a-h][1-8]$/i.test(name))
+    throw new Error('Invalid chess square: ' + name);
+  return [8 - parseInt(name[1], 10), 'abcdefgh'.indexOf(name[0].toLowerCase())];
+}
 function idx(r, c) { return r * 8 + c; }
 
 function newGame() {
@@ -262,8 +266,23 @@ function positionKey(g) {
   }
   var rights = '';
   ['K','Q','k','q'].forEach(function (k) { if (g.castling[k]) rights += k; });
-  return rows.join('/') + ' ' + g.turn + ' ' + (rights || '-') + ' ' +
-    (g.enPassant ? squareName(g.enPassant[0], g.enPassant[1]) : '-');
+  var ep = '-';
+  if (g.enPassant) {
+    var er = g.enPassant[0], ec = g.enPassant[1];
+    var movingColor = g.turn;
+    var sr = er + (movingColor === 'w' ? 1 : -1);
+    var pawn = movingColor === 'w' ? 'P' : 'p';
+    var capturedPawn = movingColor === 'w' ? 'p' : 'P';
+    for (var sc of [ec - 1, ec + 1]) {
+      if (sr < 0 || sr > 7 || sc < 0 || sc > 7) continue;
+      if (g.board[idx(sr, sc)] !== pawn || g.board[idx(sr, ec)] !== capturedPawn) continue;
+      var undo = applyMove(g, { fr: sr, fc: sc, tr: er, tc: ec, promo: null });
+      var legalEp = !isInCheck(g, movingColor);
+      undoMove(g, undo);
+      if (legalEp) { ep = squareName(er, ec); break; }
+    }
+  }
+  return rows.join('/') + ' ' + g.turn + ' ' + (rights || '-') + ' ' + ep;
 }
 
 function recordPosition(g) {
@@ -545,6 +564,8 @@ function makeMove(g, move) {
 }
 
 function makeUCI(g, uci) {
+  if (typeof uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(uci))
+    throw new Error('Bad move string: ' + uci);
   var fr = parseSquare(uci.slice(0, 2)), to = parseSquare(uci.slice(2, 4));
   var promo = uci.length > 4 ? uci[4].toUpperCase() : null;
   var piece = g.board[idx(fr[0], fr[1])];
@@ -627,11 +648,11 @@ function materialScore(g) {
 }
 
 function leafEval(g, ply) {
-  if (g.halfmove >= 100) return 0;
   if (isInCheck(g, g.turn) && legalMoves(g).length === 0) {
     var mate = MATE_SCORE - ply;
     return g.turn === 'w' ? -mate : mate;
   }
+  if (g.halfmove >= 100) return 0;
   return materialScore(g);
 }
 
@@ -703,6 +724,8 @@ function makeRng(seed) {
 }
 
 function bestMove(g, depth, rng) {
+  if (!Number.isInteger(depth) || depth < 1 || depth > 4)
+    throw new RangeError('depth must be an integer between 1 and 4');
   rng = rng || Math.random;
   var moves = orderMoves(g, legalMoves(g));
   if (!moves.length) return null;
@@ -732,12 +755,18 @@ function bestMove(g, depth, rng) {
 }
 
 function playGame(depth, seed, maxMoves) {
+  var searchDepth = depth == null ? 2 : depth;
+  var moveLimit = maxMoves == null ? 400 : maxMoves;
+  if (!Number.isInteger(searchDepth) || searchDepth < 1 || searchDepth > 4)
+    throw new RangeError('depth must be an integer between 1 and 4');
+  if (!Number.isInteger(moveLimit) || moveLimit < 1)
+    throw new RangeError('maxMoves must be a positive integer');
   var rng = makeRng(seed == null ? (Math.random() * 1e9) | 0 : seed);
   var g = newGame();
   recordPosition(g);
   var n = 0;
-  while (gameStatus(g).state === 'playing' && n < (maxMoves || 400)) {
-    var move = bestMove(g, depth == null ? 2 : depth, rng);
+  while (gameStatus(g).state === 'playing' && n < moveLimit) {
+    var move = bestMove(g, searchDepth, rng);
     if (!move) break;
     makeMove(g, move);
     n++;
@@ -771,6 +800,7 @@ if (typeof module !== 'undefined' && module.exports) {
     newGame: newGame, gameFromBoard: gameFromBoard, recordPosition: recordPosition, legalMoves: legalMoves,
     makeMove: makeMove, makeUCI: makeUCI, moveToSAN: moveToSAN,
     gameStatus: gameStatus, resultString: resultString,
+    positionKey: positionKey,
     capturedPieces: capturedPieces, bestMove: bestMove, playGame: playGame,
     evaluate: evaluate, isInCheck: isInCheck, positionKey: positionKey,
     GLYPHS: GLYPHS, PIECE_NAMES: PIECE_NAMES, makeRng: makeRng
