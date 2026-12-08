@@ -117,7 +117,7 @@ lance para verificar que nenhum lance ilegal é feito.
 
 ## Testes
 
-Python (68 testes) e Node (31 verificações):
+Python (68 testes) e Node (35 verificações):
 
 ```bash
 python -m unittest discover -s tests -v
