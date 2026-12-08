@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import random
 import sys
 import time
 
@@ -20,9 +21,10 @@ from chess import Game
 
 def play_one_game(depth=2, delay=0.6, seed=None, render=True):
     game = Game()
+    rng = random.Random(seed) if seed is not None else random
     move_no = 0
     while not game.is_game_over():
-        move = best_move(game, depth=depth)
+        move = best_move(game, depth=depth, rng=rng)
         if move is None:
             break
         san = game.make_move(move)
