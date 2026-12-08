@@ -108,6 +108,27 @@ var illegalRejected = false;
 try { Chess.makeUCI(start, 'e4e5'); } catch (e) { illegalRejected = true; }
 check('illegal move rejected', illegalRejected);
 
+/* ---------- 2b. Input and repetition edge cases ---------- */
+console.log('Input validation and repetition identity:');
+var badUciRejected = false;
+try { Chess.makeUCI(Chess.newGame(), 'a0e4'); } catch (e) { badUciRejected = true; }
+check('malformed UCI rejected', badUciRejected);
+var depthRejected = false;
+try { Chess.bestMove(Chess.newGame(), 0); } catch (e) { depthRejected = true; }
+check('invalid search depth rejected', depthRejected);
+var noEpCapture = Chess.gameFromBoard([
+  'rnbqkbnr','pppppppp','........','........',
+  '........','........','PPPPPPPP','RNBQKBNR'
+], 'w', null, 'd6');
+check('irrelevant en-passant target omitted from repetition key',
+  Chess.positionKey(noEpCapture).endsWith(' -'));
+var pinnedEp = Chess.gameFromBoard([
+  '....r..k','........','........','...pP...',
+  '........','........','........','....K...'
+], 'w', null, 'd6');
+check('illegal pinned en-passant target omitted from repetition key',
+  Chess.positionKey(pinnedEp).endsWith(' -'));
+
 /* ---------- 3. Full AI games ---------- */
 console.log('Full AI games (depth 2, seeds 11/22/33):');
 [11, 22, 33].forEach(function (seed) {
