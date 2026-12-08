@@ -103,5 +103,41 @@ class TestFullGames(unittest.TestCase):
         self.assertNotEqual(g1.move_history, g2.move_history)
 
 
+class TestSearchValidationAndReproducibility(unittest.TestCase):
+    def test_search_depth_is_bounded(self):
+        for depth in (0, -1, 5, True, 1.5):
+            with self.subTest(depth=depth):
+                with self.assertRaises(ValueError):
+                    best_move(Game(), depth=depth)
+        with self.assertRaises(ValueError):
+            play_game(depth=0)
+
+    def test_checkmate_takes_precedence_over_fifty_move_draw_in_leaf_eval(self):
+        from ai import _leaf_eval
+        g = Game()
+        for uci in ('f2f3', 'e7e5', 'g2g4', 'd8h4'):
+            g.make_uci(uci)
+        g.halfmove_clock = 100
+        self.assertLess(_leaf_eval(g), -90000)
+
+    def test_cli_seed_is_passed_to_ai_rng(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        from main import play_one_game
+
+        observed = []
+
+        def stop_after_observing_rng(game, depth, rng):
+            observed.append(rng.random())
+            return None
+
+        for _ in range(2):
+            with patch('main.best_move', side_effect=stop_after_observing_rng):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    play_one_game(depth=1, delay=0, seed=1234, render=False)
+        self.assertEqual(observed[0], observed[1])
+
+
 if __name__ == '__main__':
     unittest.main()
