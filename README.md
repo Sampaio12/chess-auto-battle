@@ -112,7 +112,7 @@ verify that no illegal move is ever made.
 
 ## Tests
 
-Python (76 tests) and Node (31 checks):
+Python (76 tests) and Node (35 checks):
 
 ```bash
 python -m unittest discover -s tests -v
