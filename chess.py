@@ -44,6 +44,10 @@ def square_name(row, col):
 
 
 def parse_square(name):
+    if (not isinstance(name, str) or len(name) != 2
+            or name[0].lower() not in 'abcdefgh'
+            or name[1] not in '12345678'):
+        raise ValueError('Invalid chess square: %r' % (name,))
     return 8 - int(name[1]), ord(name[0].lower()) - ord('a')
 
 
@@ -97,7 +101,28 @@ class Game:
         for row in self.board:
             rows.append(''.join(p if p else '.' for p in row))
         rights = ''.join(k for k in 'KQkq' if self.castling[k]) or '-'
-        ep = square_name(*self.en_passant) if self.en_passant else '-'
+        # FIDE repetition identity includes an en-passant target only when
+        # the side to move has at least one legal en-passant capture.
+        ep = '-'
+        if self.en_passant:
+            ep_row, ep_col = self.en_passant
+            moving_color = self.turn
+            source_row = ep_row + (1 if moving_color == WHITE else -1)
+            moving_pawn = 'P' if moving_color == WHITE else 'p'
+            captured_pawn = 'p' if moving_color == WHITE else 'P'
+            for source_col in (ep_col - 1, ep_col + 1):
+                if not (0 <= source_row < 8 and 0 <= source_col < 8):
+                    continue
+                if (self.board[source_row][source_col] != moving_pawn
+                        or self.board[source_row][ep_col] != captured_pawn):
+                    continue
+                move = (source_row, source_col, ep_row, ep_col, None)
+                undo = self._apply_move(move)
+                legal_ep = not self.is_in_check(moving_color)
+                self._undo_move(undo)
+                if legal_ep:
+                    ep = square_name(ep_row, ep_col)
+                    break
         return '/'.join(rows) + ' ' + self.turn + ' ' + rights + ' ' + ep
 
     def _record_position(self):
@@ -393,8 +418,13 @@ class Game:
 
     def make_uci(self, uci):
         """Play a move given in UCI-ish form, e.g. 'e2e4' or 'e7e8q'."""
-        if len(uci) < 4:
-            raise IllegalMove('Bad move string: %r' % uci)
+        if (not isinstance(uci, str) or len(uci) not in (4, 5)
+                or uci[0].lower() not in 'abcdefgh'
+                or uci[1] not in '12345678'
+                or uci[2].lower() not in 'abcdefgh'
+                or uci[3] not in '12345678'
+                or (len(uci) == 5 and uci[4].lower() not in 'qrbn')):
+            raise IllegalMove('Bad move string: %r' % (uci,))
         fr, fc = parse_square(uci[0:2])
         tr, tc = parse_square(uci[2:4])
         promo = uci[4].upper() if len(uci) > 4 else None
