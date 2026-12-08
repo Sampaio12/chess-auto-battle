@@ -78,6 +78,13 @@ TABLES = {
 }
 
 MATE_SCORE = 100000
+MAX_SEARCH_DEPTH = 4
+
+
+def _validate_depth(depth):
+    if (not isinstance(depth, int) or isinstance(depth, bool)
+            or not 1 <= depth <= MAX_SEARCH_DEPTH):
+        raise ValueError('depth must be an integer between 1 and %d' % MAX_SEARCH_DEPTH)
 
 
 def _material_score(game):
@@ -108,11 +115,11 @@ def _leaf_eval(game, ply=0):
     50-move rule is honoured. A leaf stalemate is scored by material
     instead of 0; that is rare and costs almost nothing in practice.
     """
-    if game.halfmove_clock >= 100:
-        return 0
     if game.is_in_check(game.turn) and not game.legal_moves():
         mate = MATE_SCORE - ply
         return -mate if game.turn == WHITE else mate
+    if game.halfmove_clock >= 100:
+        return 0
     return _material_score(game)
 
 
@@ -183,7 +190,8 @@ def best_move(game, depth=2, rng=None):
 
     Ties are broken at random so games vary from run to run.
     """
-    rng = rng or random
+    _validate_depth(depth)
+    rng = random if rng is None else rng
     moves = game.legal_moves()
     if not moves:
         return None
@@ -217,6 +225,10 @@ def best_move(game, depth=2, rng=None):
 def play_game(depth=2, max_moves=400, seed=None, verbose=False):
     """Play a full AI-vs-AI game. Returns the finished Game."""
     from chess import Game
+    _validate_depth(depth)
+    if (not isinstance(max_moves, int) or isinstance(max_moves, bool)
+            or max_moves < 1):
+        raise ValueError('max_moves must be a positive integer')
     rng = random.Random(seed) if seed is not None else random
     game = Game()
     while not game.is_game_over() and len(game.move_history) < max_moves:
